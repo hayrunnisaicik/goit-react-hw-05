@@ -1,35 +1,66 @@
-import React, {useEffect, useState} from 'react';
+import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import tmdb from '../../api/tmdb';
-import styles from './MovieReviews.module.css';
+import Loader from '../Loader/Loader';
+import { fetchFilmReviews } from '../../services/ThemoviedbAPI';
+import {
+  MainWrapper,
+  ReviewsList,
+  ReviewsItem,
+  ReviewsWrapper,
+  ReviewsAuthorName,
+  Review,
+  ErrorTitle,
+} from './MovieReviews.styled';
 
+const MovieReviews = () => {
+  const [movieReviews, setMovieReviews] = useState(null);
+  const [isLoader, setIsLoader] = useState(false);
+  const [, setIsError] = useState(false);
 
-export default function MovieReviews(){
-const { movieId } = useParams();
-const [reviews, setReviews] = useState([]);
-const [loading, setLoading] = useState(false);
+  const { movieId } = useParams();
 
+  useEffect(() => {
+    if (movieReviews) return;
 
-useEffect(()=>{
-setLoading(true);
-tmdb.get(`/movie/${movieId}/reviews`).then(r=>{
-setReviews(r.data.results || []);
-}).catch(console.error).finally(()=>setLoading(false));
-},[movieId]);
+    const getReviews = async () => {
+      try {
+        setIsLoader(true);
+        setIsError(false);
+        const dataReviews = await fetchFilmReviews(movieId);
+        if (!dataReviews) {
+          setIsError(true);
+        }
+        setMovieReviews(dataReviews.results);
+        // console.log(dataReviews);
+      } catch (error) {
+        setIsError(true);
+      } finally {
+        setIsLoader(false);
+      }
+    };
+    getReviews();
+  }, [movieReviews, movieId]);
 
+  return isLoader ? (
+    <Loader />
+  ) : (
+    <MainWrapper>
+      <ReviewsList>
+        {movieReviews && movieReviews.length > 0 ? (
+          movieReviews.map(({ author, id, content }) => (
+            <ReviewsItem key={id}>
+              <ReviewsWrapper>
+                <ReviewsAuthorName>Author: {author}</ReviewsAuthorName>
+                <Review>{content}</Review>
+              </ReviewsWrapper>
+            </ReviewsItem>
+          ))
+        ) : (
+          <ErrorTitle>We don't have any reviews for this movie.</ErrorTitle>
+        )}
+      </ReviewsList>
+    </MainWrapper>
+  );
+};
 
-if(loading) return <p className="card">Loading reviews...</p>;
-if(!reviews.length) return <p className="card">No reviews available.</p>;
-
-
-return (
-<ul className={styles.list}>
-{reviews.map(rv=> (
-<li key={rv.id} className={styles.item}>
-<div className={styles.author}>{rv.author}</div>
-<div className={styles.content}>{rv.content}</div>
-</li>
-))}
-</ul>
-);
-}
+export default MovieReviews;

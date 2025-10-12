@@ -1,35 +1,75 @@
-import React, {useEffect, useState} from 'react';
+import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import tmdb from '../../api/tmdb';
-import styles from './MovieCast.module.css';
+import Loader from '../Loader/Loader';
+import { fetchFilmCredits } from '../../services/ThemoviedbAPI';
+import poster from '../../img/defposterImg.jpg';
+import {
+  CastWrapper,
+  CastList,
+  CastItem,
+  TextWrapper,
+  CastName,
+  CastCharacher,
+} from './MovieCast.styled';
 
+const MovieCast = () => {
+  const [movieCast, setMovieCast] = useState(null);
+  const [isLoader, setIsLoader] = useState(false);
+  const [, setIsError] = useState(false);
 
-export default function MovieCast(){
-const { movieId } = useParams();
-const [cast, setCast] = useState([]);
-const [loading, setLoading] = useState(false);
+  const { movieId } = useParams();
 
+  useEffect(() => {
+    if (movieCast) return;
 
-useEffect(()=>{
-setLoading(true);
-tmdb.get(`/movie/${movieId}/credits`).then(r=>{
-setCast(r.data.cast || []);
-}).catch(console.error).finally(()=>setLoading(false));
-},[movieId]);
+    const getCast = async () => {
+      try {
+        setIsLoader(true);
+        setIsError(false);
+        const dataCast = await fetchFilmCredits(movieId);
+        if (!dataCast) {
+          setIsError(true);
+        }
+        setMovieCast(dataCast.cast);
+        // console.log(dataCast);
+        // console.log(dataCast.cast);
+      } catch (error) {
+        setIsError(true);
+      } finally {
+        setIsLoader(false);
+      }
+    };
+    getCast();
+  }, [movieCast, movieId]);
 
+  return isLoader ? (
+    <Loader />
+  ) : (
+    <CastWrapper>
+      <CastList>
+        {movieCast ? (
+          movieCast.map(({ cast_id, name, profile_path, character }) => (
+            <CastItem key={cast_id}>
+              <img
+                src={
+                  profile_path
+                    ? `https://image.tmdb.org/t/p/w500/${profile_path}`
+                    : poster
+                }
+                alt={name}
+              />
+              <TextWrapper>
+                <CastName>{name}</CastName>
+                <CastCharacher>Character: {character}</CastCharacher>
+              </TextWrapper>
+            </CastItem>
+          ))
+        ) : (
+          <div>No Cast Information</div>
+        )}
+      </CastList>
+    </CastWrapper>
+  );
+};
 
-if(loading) return <p className="card">Loading cast...</p>;
-if(!cast.length) return <p className="card">No cast information available.</p>;
-
-
-return (
-<ul className={styles.list}>
-{cast.map(c=> (
-<li key={c.cast_id || c.credit_id} className={styles.item}>
-<div className={styles.name}>{c.name}</div>
-<div className={styles.character}>{c.character}</div>
-</li>
-))}
-</ul>
-);
-}
+export default MovieCast;
